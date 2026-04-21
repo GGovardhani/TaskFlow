@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TaskFlow — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b0c0f; --surface: #13151a; --surface2: #1a1d24;
+    --border: #1e2128; --border-hover: #2e3340;
+    --accent: #4f7fff; --accent-dim: rgba(79,127,255,0.12);
+    --text: #e8eaf0; --muted: #6b7280; --muted2: #9ca3af;
+    --error: #f87171; --success: #4ade80; --warning: #fbbf24;
+    --mono: 'DM Mono', monospace; --sans: 'DM Sans', sans-serif;
+    --q1: #f87171; --q2: #60a5fa; --q3: #fbbf24; --q4: #6b7280;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(79,127,255,0.025) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(79,127,255,0.025) 1px, transparent 1px);
+    background-size: 48px 48px; pointer-events: none; z-index: 0;
+  }
+  .layout { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+  /* Sidebar */
+  .sidebar { width: 230px; flex-shrink: 0; background: var(--surface);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    padding: 28px 16px; position: sticky; top: 0; height: 100vh; }
+  .logo { font-family: var(--mono); font-size: 13px; color: var(--accent);
+    letter-spacing: 0.1em; text-transform: uppercase; padding: 0 8px;
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .logo-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .tagline { font-size: 11px; color: var(--muted); padding: 0 8px; margin-bottom: 28px; font-family: var(--mono); }
+  .nav-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.1em; padding: 0 8px; margin-bottom: 8px; margin-top: 16px; }
+  .nav-btn { display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+    border-radius: 8px; border: none; background: transparent; color: var(--muted2);
+    font-family: var(--sans); font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s; width: 100%; text-align: left; margin-bottom: 2px; }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active { background: var(--accent-dim); color: var(--accent); }
+  .q-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .sidebar-footer { margin-top: auto; }
+  .user-chip { display: flex; align-items: center; gap: 10px; padding: 10px;
+    border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
+  .avatar { width: 32px; height: 32px; border-radius: 8px; background: var(--accent-dim);
+    border: 1px solid var(--accent); display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: var(--accent); flex-shrink: 0; }
+  .user-name { font-size: 13px; font-weight: 500; }
+  .user-role { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .logout-btn { width: 100%; padding: 9px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-family: var(--sans);
+    font-size: 13px; border-radius: 8px; cursor: pointer; transition: all 0.15s; }
+  .logout-btn:hover { border-color: var(--error); color: var(--error); }
+
+  /* Main */
+  .main { flex: 1; padding: 32px 36px; overflow-y: auto; }
+  .page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; }
+  .page-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+  .page-sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+
+  /* Eisenhower Matrix */
+  .matrix-title { font-size: 12px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; }
+  .matrix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 32px; }
+  .matrix-cell { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.15s; }
+  .matrix-cell:hover { border-color: var(--border-hover); transform: translateY(-1px); }
+  .matrix-cell.active { border-color: var(--cell-color); box-shadow: 0 0 0 1px var(--cell-color); }
+  .cell-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .cell-icon { font-size: 18px; }
+  .cell-label { font-size: 13px; font-weight: 600; color: var(--cell-color); }
+  .cell-sub { font-size: 11px; color: var(--muted); margin-bottom: 10px; }
+  .cell-count { font-size: 28px; font-weight: 600; font-family: var(--mono); color: var(--cell-color); }
+
+  /* Toolbar */
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .add-btn { margin-left: auto; padding: 9px 18px; background: var(--accent);
+    color: #fff; border: none; border-radius: 8px; font-family: var(--sans);
+    font-size: 13px; font-weight: 600; cursor: pointer; display: flex;
+    align-items: center; gap: 7px; transition: opacity 0.15s; }
+  .add-btn:hover { opacity: 0.85; }
+  .filter-group { display: flex; gap: 4px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+  .filter-btn { padding: 6px 12px; border: none; background: transparent;
+    color: var(--muted); font-family: var(--sans); font-size: 12px; font-weight: 500;
+    border-radius: 5px; cursor: pointer; transition: all 0.15s; }
+  .filter-btn.active { background: var(--accent); color: #fff; }
+
+  /* Task list */
+  .section-label { font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; margin-top: 24px; }
+  .tasks-list { display: flex; flex-direction: column; gap: 8px; }
+  .task-card { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px; display: flex; align-items: center;
+    gap: 14px; transition: border-color 0.15s; animation: slideIn 0.2s ease;
+    border-left: 3px solid var(--q-color); }
+  @keyframes slideIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+  .task-card:hover { border-color: var(--border-hover); }
+  .task-card.overdue { background: rgba(248,113,113,0.04); }
+  .status-badge { padding: 3px 9px; border-radius: 100px; font-size: 11px;
+    font-weight: 600; font-family: var(--mono); white-space: nowrap; flex-shrink: 0; }
+  .badge-pending     { background: rgba(251,191,36,0.12);  color: #fbbf24; }
+  .badge-in_progress { background: rgba(96,165,250,0.12);  color: #60a5fa; }
+  .badge-completed   { background: rgba(74,222,128,0.12);  color: #4ade80; }
+  .task-info { flex: 1; min-width: 0; }
+  .task-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-desc  { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .due-date { font-size: 11px; font-family: var(--mono); color: var(--muted); }
+  .due-date.overdue { color: var(--error); }
+  .task-actions { display: flex; gap: 6px; }
+  .action-btn { padding: 5px 11px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted2); font-family: var(--sans);
+    font-size: 12px; cursor: pointer; transition: all 0.15s; }
+  .action-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .action-btn.delete:hover { border-color: var(--error); color: var(--error); }
+  .empty-state { text-align: center; padding: 48px 24px; color: var(--muted); }
+  .empty-state .big { font-size: 36px; margin-bottom: 10px; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: flex; align-items: center; justify-content: center; z-index: 100;
+    padding: 24px; animation: fadeIn 0.15s; }
+  @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+  .modal { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 36px; width: 100%; max-width: 480px;
+    box-shadow: 0 32px 64px rgba(0,0,0,0.5);
+    animation: modalIn 0.2s cubic-bezier(0.16,1,0.3,1); }
+  @keyframes modalIn { from { opacity:0; transform:scale(0.96) translateY(12px); } to { opacity:1; transform:scale(1) translateY(0); } }
+  .modal h2 { font-size: 18px; font-weight: 600; margin-bottom: 24px; }
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 7px; }
+  input, textarea, select { width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--sans); font-size: 14px;
+    padding: 10px 13px; border-radius: 8px; outline: none; resize: vertical;
+    transition: border-color 0.15s, box-shadow 0.15s; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  select option { background: var(--bg); }
+
+  /* Quadrant picker */
+  .quadrant-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .q-option { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 8px; }
+  .q-option:hover { border-color: var(--border-hover); }
+  .q-option.selected { border-color: var(--q-color); background: rgba(var(--q-rgb), 0.08); }
+  .q-option-label { font-size: 12px; font-weight: 600; color: var(--q-color); }
+  .q-option-sub { font-size: 10px; color: var(--muted); }
+
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-primary { flex: 1; padding: 11px; background: var(--accent); color: #fff;
+    border: none; border-radius: 8px; font-family: var(--sans); font-size: 14px;
+    font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-secondary { flex: 1; padding: 11px; background: transparent; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 8px; font-family: var(--sans);
+    font-size: 14px; cursor: pointer; transition: all 0.15s; }
+  .btn-secondary:hover { border-color: var(--border-hover); color: var(--text); }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; right: 24px; padding: 12px 20px;
+    border-radius: 10px; font-size: 13px; font-weight: 500; z-index: 200;
+    animation: toastIn 0.25s cubic-bezier(0.16,1,0.3,1); max-width: 320px; }
+  @keyframes toastIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .toast.success { background: rgba(74,222,128,0.15); border: 1px solid rgba(74,222,128,0.35); color: var(--success); }
+  .toast.error   { background: rgba(248,113,113,0.15); border: 1px solid rgba(248,113,113,0.35); color: var(--error); }
+
+  /* Log panel */
+  .log-item { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .log-action { font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 4px; margin-right: 8px; }
+  .log-CREATE { background: rgba(74,222,128,0.12); color: #4ade80; }
+  .log-UPDATE { background: rgba(96,165,250,0.12); color: #60a5fa; }
+  .log-DELETE { background: rgba(248,113,113,0.12); color: #f87171; }
+  .log-LOGIN  { background: rgba(251,191,36,0.12);  color: #fbbf24; }
+  .log-REGISTER { background: rgba(167,139,250,0.12); color: #a78bfa; }
+  .log-time { color: var(--muted); font-family: var(--mono); font-size: 10px; float: right; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-dot"></div>TaskFlow</div>
+    <div class="tagline">Eisenhower Matrix</div>
+    <div class="nav-label">Filter by Quadrant</div>
+    <button class="nav-btn active" onclick="filterQuadrant('all')">
+      <span style="font-size:15px">⊞</span> All Tasks
+    </button>
+    <button class="nav-btn" onclick="filterQuadrant('do_first')" style="--q-color:var(--q1)">
+      <span class="q-dot" style="background:var(--q1)"></span> Do First 🔴
+    </button>
+    <button class="nav-btn" onclick="filterQuadrant('schedule')" style="--q-color:var(--q2)">
+      <span class="q-dot" style="background:var(--q2)"></span> Schedule 🔵
+    </button>
+    <button class="nav-btn" onclick="filterQuadrant('delegate')" style="--q-color:var(--q3)">
+      <span class="q-dot" style="background:var(--q3)"></span> Delegate 🟡
+    </button>
+    <button class="nav-btn" onclick="filterQuadrant('eliminate')" style="--q-color:var(--q4)">
+      <span class="q-dot" style="background:var(--q4)"></span> Eliminate ⚫
+    </button>
+    <div id="admin-nav" style="display:none">
+      <div class="nav-label">Admin</div>
+      <button class="nav-btn" onclick="showLogs()">
+        <span style="font-size:14px">📊</span> Activity Log
+      </button>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="avatar" id="avatar-initials">?</div>
+        <div>
+          <div class="user-name" id="sidebar-username">—</div>
+          <div class="user-role" id="sidebar-role">—</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="logout()">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-title" id="page-title">My Tasks</div>
+        <div class="page-sub" id="page-sub">Prioritized with the Eisenhower Matrix</div>
+      </div>
+    </div>
+
+    <!-- Matrix overview -->
+    <div class="matrix-title">Eisenhower Matrix Overview</div>
+    <div class="matrix-grid">
+      <div class="matrix-cell" style="--cell-color:var(--q1)" onclick="filterQuadrant('do_first')" id="cell-do_first">
+        <div class="cell-header"><span class="cell-icon">🔴</span><span class="cell-label">Do First</span></div>
+        <div class="cell-sub">Important & Urgent</div>
+        <div class="cell-count" id="count-do_first">0</div>
+      </div>
+      <div class="matrix-cell" style="--cell-color:var(--q2)" onclick="filterQuadrant('schedule')" id="cell-schedule">
+        <div class="cell-header"><span class="cell-icon">🔵</span><span class="cell-label">Schedule</span></div>
+        <div class="cell-sub">Important, Not Urgent</div>
+        <div class="cell-count" id="count-schedule">0</div>
+      </div>
+      <div class="matrix-cell" style="--cell-color:var(--q3)" onclick="filterQuadrant('delegate')" id="cell-delegate">
+        <div class="cell-header"><span class="cell-icon">🟡</span><span class="cell-label">Delegate</span></div>
+        <div class="cell-sub">Not Important, Urgent</div>
+        <div class="cell-count" id="count-delegate">0</div>
+      </div>
+      <div class="matrix-cell" style="--cell-color:var(--q4)" onclick="filterQuadrant('eliminate')" id="cell-eliminate">
+        <div class="cell-header"><span class="cell-icon">⚫</span><span class="cell-label">Eliminate</span></div>
+        <div class="cell-sub">Not Important, Not Urgent</div>
+        <div class="cell-count" id="count-eliminate">0</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="filter-group">
+        <button class="filter-btn active" id="sf-all"         onclick="filterStatus('all')">All</button>
+        <button class="filter-btn"        id="sf-pending"     onclick="filterStatus('pending')">Pending</button>
+        <button class="filter-btn"        id="sf-in_progress" onclick="filterStatus('in_progress')">In Progress</button>
+        <button class="filter-btn"        id="sf-completed"   onclick="filterStatus('completed')">Done</button>
+      </div>
+      <button class="add-btn" onclick="openModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New Task
+      </button>
+    </div>
+
+    <div class="tasks-list" id="tasks-list">
+      <div style="text-align:center;padding:40px;color:var(--muted)">Loading tasks…</div>
+    </div>
+
+    <!-- Log panel (admin only) -->
+    <div id="log-panel" style="display:none; margin-top:32px;">
+      <div class="matrix-title">Activity Log</div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;">
+        <div id="log-list"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal" style="display:none;" onclick="closeModalOnBg(event)">
+  <div class="modal">
+    <h2 id="modal-title">New Task</h2>
+    <input type="hidden" id="edit-task-id" />
+    <div class="form-group">
+      <label>Title</label>
+      <input type="text" id="task-title" placeholder="What needs to be done?" maxlength="200" />
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="task-desc" placeholder="Optional details…" rows="2" maxlength="1000"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Eisenhower Quadrant</label>
+      <div class="quadrant-grid" id="quadrant-picker">
+        <div class="q-option selected" data-q="do_first" style="--q-color:#f87171;--q-rgb:248,113,113" onclick="selectQuadrant('do_first')">
+          <span>🔴</span><div><div class="q-option-label">Do First</div><div class="q-option-sub">Important & Urgent</div></div>
+        </div>
+        <div class="q-option" data-q="schedule" style="--q-color:#60a5fa;--q-rgb:96,165,250" onclick="selectQuadrant('schedule')">
+          <span>🔵</span><div><div class="q-option-label">Schedule</div><div class="q-option-sub">Important, Not Urgent</div></div>
+        </div>
+        <div class="q-option" data-q="delegate" style="--q-color:#fbbf24;--q-rgb:251,191,36" onclick="selectQuadrant('delegate')">
+          <span>🟡</span><div><div class="q-option-label">Delegate</div><div class="q-option-sub">Not Important, Urgent</div></div>
+        </div>
+        <div class="q-option" data-q="eliminate" style="--q-color:#6b7280;--q-rgb:107,114,128" onclick="selectQuadrant('eliminate')">
+          <span>⚫</span><div><div class="q-option-label">Eliminate</div><div class="q-option-sub">Not Important, Not Urgent</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <select id="task-status">
+        <option value="pending">Pending</option>
+        <option value="in_progress">In Progress</option>
+        <option value="completed">Completed</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Due Date (optional)</label>
+      <input type="date" id="task-due" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary"   onclick="saveTask()">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:8000';
+  let allTasks = [], currentFilter = 'all', currentStatus = 'all';
+  let currentUser = null, isAdmin = false, selectedQuadrant = 'do_first';
+
+  const QCOLORS = { do_first:'#f87171', schedule:'#60a5fa', delegate:'#fbbf24', eliminate:'#6b7280' };
+
+  // Auth guard
+  const token = localStorage.getItem('token');
+  const userRaw = localStorage.getItem('user');
+  if (!token || !userRaw) { window.location.href = 'index.html'; }
+  else {
+    currentUser = JSON.parse(userRaw);
+    isAdmin = currentUser.role === 'admin';
+    document.getElementById('sidebar-username').textContent = currentUser.username;
+    document.getElementById('sidebar-role').textContent = currentUser.role;
+    document.getElementById('avatar-initials').textContent = currentUser.username[0].toUpperCase();
+    if (isAdmin) document.getElementById('admin-nav').style.display = 'block';
+  }
+
+  async function api(path, method='GET', body=null) {
+    const opts = { method, headers: {'Content-Type':'application/json', Authorization:`Bearer ${token}`} };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(API + path, opts);
+    if (res.status === 401) { logout(); return null; }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Request failed');
+    return data;
+  }
+
+  async function loadTasks() {
+    try {
+      allTasks = await api('/tasks') || [];
+      updateMatrix();
+      renderTasks();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  function updateMatrix() {
+    ['do_first','schedule','delegate','eliminate'].forEach(q => {
+      document.getElementById('count-'+q).textContent = allTasks.filter(t => t.quadrant === q).length;
+    });
+  }
+
+  function renderTasks() {
+    let tasks = [...allTasks];
+    if (currentFilter !== 'all') tasks = tasks.filter(t => t.quadrant === currentFilter);
+    if (currentStatus !== 'all') tasks = tasks.filter(t => t.status === currentStatus);
+
+    const container = document.getElementById('tasks-list');
+    if (!tasks.length) {
+      container.innerHTML = `<div class="empty-state"><div class="big">📋</div><p>No tasks here. Create one!</p></div>`;
+      return;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    container.innerHTML = tasks.map(task => {
+      const color = QCOLORS[task.quadrant] || '#6b7280';
+      const isOverdue = task.due_date && task.due_date < today && task.status !== 'completed';
+      return `
+        <div class="task-card ${isOverdue?'overdue':''}" style="--q-color:${color}">
+          <span class="status-badge badge-${task.status}">${task.status.replace('_',' ')}</span>
+          <div class="task-info">
+            <div class="task-title">${esc(task.title)}</div>
+            ${task.description ? `<div class="task-desc">${esc(task.description)}</div>` : ''}
+          </div>
+          <div class="task-right">
+            ${task.due_date ? `<span class="due-date ${isOverdue?'overdue':''}">${isOverdue?'⚠ ':''}${task.due_date}</span>` : ''}
+            <div class="task-actions">
+              ${(isAdmin || task.owner_id === currentUser.id) ? `<button class="action-btn" onclick="openEditModal(${task.id})">Edit</button>` : ''}
+              ${isAdmin ? `<button class="action-btn delete" onclick="deleteTask(${task.id})">Delete</button>` : ''}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function filterQuadrant(q) {
+    currentFilter = q;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    renderTasks();
+  }
+
+  function filterStatus(s) {
+    currentStatus = s;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('sf-'+s).classList.add('active');
+    renderTasks();
+  }
+
+  function selectQuadrant(q) {
+    selectedQuadrant = q;
+    document.querySelectorAll('.q-option').forEach(el => el.classList.toggle('selected', el.dataset.q === q));
+  }
+
+  function openModal() {
+    document.getElementById('modal-title').textContent = 'New Task';
+    document.getElementById('edit-task-id').value = '';
+    document.getElementById('task-title').value = '';
+    document.getElementById('task-desc').value = '';
+    document.getElementById('task-status').value = 'pending';
+    document.getElementById('task-due').value = '';
+    selectQuadrant('do_first');
+    document.getElementById('modal').style.display = 'flex';
+  }
+
+  function openEditModal(id) {
+    const task = allTasks.find(t => t.id === id);
+    if (!task) return;
+    document.getElementById('modal-title').textContent = 'Edit Task';
+    document.getElementById('edit-task-id').value = task.id;
+    document.getElementById('task-title').value = task.title;
+    document.getElementById('task-desc').value = task.description || '';
+    document.getElementById('task-status').value = task.status;
+    document.getElementById('task-due').value = task.due_date || '';
+    selectQuadrant(task.quadrant);
+    document.getElementById('modal').style.display = 'flex';
+  }
+
+  function closeModal() { document.getElementById('modal').style.display = 'none'; }
+  function closeModalOnBg(e) { if (e.target === document.getElementById('modal')) closeModal(); }
+
+  async function saveTask() {
+    const id = document.getElementById('edit-task-id').value;
+    const title = document.getElementById('task-title').value.trim();
+    const description = document.getElementById('task-desc').value.trim();
+    const status = document.getElementById('task-status').value;
+    const due_date = document.getElementById('task-due').value || null;
+    if (!title) return showToast('Title is required', 'error');
+    try {
+      if (id) {
+        await api(`/tasks/${id}`, 'PUT', {title, description, status, quadrant: selectedQuadrant, due_date});
+        showToast('Task updated ✓', 'success');
+      } else {
+        await api('/tasks', 'POST', {title, description, status, quadrant: selectedQuadrant, due_date});
+        showToast('Task created ✓', 'success');
+      }
+      closeModal(); loadTasks();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  async function deleteTask(id) {
+    if (!confirm('Delete this task?')) return;
+    try {
+      await api(`/tasks/${id}`, 'DELETE');
+      showToast('Task deleted', 'success');
+      loadTasks();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  async function showLogs() {
+    try {
+      const logs = await api('/tasks/logs/activity');
+      const panel = document.getElementById('log-panel');
+      const list  = document.getElementById('log-list');
+      panel.style.display = 'block';
+      list.innerHTML = logs.map(l => `
+        <div class="log-item">
+          <span class="log-action log-${l.action}">${l.action}</span>
+          ${esc(l.detail || '')}
+          <span class="log-time">${new Date(l.created_at).toLocaleString()}</span>
+        </div>`).join('');
+      panel.scrollIntoView({behavior:'smooth'});
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function showToast(msg, type='success') {
+    const t = document.createElement('div');
+    t.className = 'toast ' + type;
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  function logout() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = 'index.html';
+  }
+
+  loadTasks();
+</script>
+</body>
+</html>
